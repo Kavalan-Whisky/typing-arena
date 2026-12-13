@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>打字速度擂台 Typing Arena</title>
+<meta name="description" content="中英文打字測速：WPM/CPM、正確率、錯誤熱力圖、歷史紀錄與每日挑戰">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#14101f;color:#efeaff}
+header{padding:22px 16px 4px;text-align:center}h1{margin:0;font-size:1.7rem}.sub{color:#b7a8d9}
+main{max-width:920px;margin:auto;padding:12px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+label{font-size:.88rem;color:#cbbdf0}select{width:100%;padding:10px;border-radius:10px;background:#241a3d;color:#fff;border:1px solid #4c3a7a;margin-top:5px}
+.card{background:#1e1633;border:1px solid #3a2a63;border-radius:16px;padding:16px;margin:12px 0}
+#target{font-size:1.45rem;line-height:1.9;letter-spacing:.04em;word-break:break-all;min-height:110px;font-family:ui-monospace,"Noto Sans TC",monospace}
+#target .ok{color:#4ade80}#target .bad{color:#fff;background:#dc2626;border-radius:3px}
+#target .cur{border-bottom:3px solid #facc15}#target .todo{color:#8f7fc0}
+textarea{width:100%;min-height:76px;font-size:1.15rem;padding:12px;border-radius:12px;background:#120c22;color:#fff;border:2px solid #6d4fc2;outline:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:9px;margin:12px 0}
+.stat{background:#241a3d;border:1px solid #3a2a63;border-radius:11px;padding:10px;text-align:center}
+.stat span{display:block;color:#a68fd6;font-size:.8rem}.stat strong{font-size:1.35rem}
+button.act{background:#7c3aed;color:#fff;border:0;padding:11px 18px;border-radius:11px;cursor:pointer;font-size:1rem;margin:4px 4px 4px 0}
+button.gold{background:#d97706}button.ghost{background:#2a1f47;border:1px solid #4c3a7a;color:#e9e2ff}
+#timerbar{height:10px;background:#2a1f47;border-radius:6px;overflow:hidden}#timerbar i{display:block;height:100%;background:#facc15;width:100%}
+.heat{display:flex;flex-wrap:wrap;gap:6px}.heat span{padding:6px 9px;border-radius:8px;font-family:ui-monospace,monospace}
+canvas{width:100%;height:auto;display:block}
+.grade{font-size:3.2rem;text-align:center}.hidden{display:none}
+footer{max-width:920px;margin:auto;padding:8px 16px 30px;color:#9a88c4;font-size:.84rem;line-height:1.65}
+table{width:100%;border-collapse:collapse;font-size:.92rem}td,th{padding:7px;border-bottom:1px solid #3a2a63;text-align:left}
+</style></head><body>
+<header><h1>⌨️ 打字速度擂台</h1><p class="sub">英文 WPM · 中文 CPM · 正確率與錯誤熱力圖</p></header>
+<main>
+<div class="controls">
+<label>模式<select id="sel-mode">
+<option value="en-words">英文單字</option><option value="en-sentence">英文句子</option><option value="en-code">英文程式碼</option>
+<option value="zh-sentence">中文常用句</option><option value="zh-idiom">中文成語</option><option value="zh-article">中文文章片段</option></select></label>
+<label>計時方式<select id="sel-limit">
+<option value="30">限時 30 秒</option><option value="60" selected>限時 60 秒</option><option value="120">限時 120 秒</option>
+<option value="fixed25">固定 25 字</option><option value="fixed50">固定 50 字</option><option value="fixed100">固定 100 字</option></select></label>
+<label>難度<select id="sel-diff"><option value="easy">簡單</option><option value="normal" selected>普通</option><option value="hard">困難</option></select></label></div>
+<div><button class="act" id="btn-new">🔄 新題目</button>
+<button class="act gold" id="btn-daily">📅 每日挑戰</button>
+<span id="daily-note"></span></div>
+<section class="card">
+<div id="timerbar"><i id="timerfill"></i></div>
+<div class="stats">
+<div class="stat"><span>剩餘/經過時間</span><strong id="s-time">60.0s</strong></div>
+<div class="stat"><span>WPM（英文）</span><strong id="s-wpm">0</strong></div>
+<div class="stat"><span>CPM（字/分）</span><strong id="s-cpm">0</strong></div>
+<div class="stat"><span>正確率</span><strong id="s-acc">100%</strong></div>
+<div class="stat"><span>進度</span><strong id="s-prog">0/0</strong></div></div>
+<p id="target" aria-label="題目文字"></p>
+<textarea id="input" placeholder="點這裡開始打字…（中文請用輸入法正常選字，組字中不會被誤判）" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<p id="ime-note" style="color:#facc15;min-height:1.2em"></p>
+</section>
+<section class="card hidden" id="result"><h2 style="text-align:center;margin:4px">🏁 結果</h2>
+<div class="grade" id="r-grade"></div><div class="stats" id="r-stats"></div>
+<h3>🔥 本次錯誤熱力圖（打錯的字）</h3><div class="heat" id="r-heat"></div>
+<button class="act" id="btn-again">再來一局</button></section>
+<section class="card"><h2>📈 歷史紀錄</h2><canvas id="chart" width="860" height="240"></canvas>
+<h3>🏆 最佳紀錄</h3><div id="best"></div>
+<h3>🔥 累計錯誤熱力圖</h3><div class="heat" id="all-heat"></div>
+<button class="act ghost" id="btn-clear">清除歷史紀錄</button></section>
+</main>
+<footer><p>⚠️ 免責聲明：本站為練習與娛樂用途，速度與評級為本站自訂標準，不代表任何官方檢定或證照成績。題目文字為本站編寫的練習句。紀錄僅儲存在你的瀏覽器 localStorage。長時間打字請注意休息與姿勢。</p></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const EN_WORDS="time year people way day man thing woman life child world school state family student group country problem hand part place case week company system program question work government number night point home water room mother area money story fact month lot right study book eye job word business issue side kind head house service friend father power hour game line end member law car city community name team minute idea kid body information back parent face others level office door health person art war history party result change morning reason research girl boy moment air teacher force education".split(" ");
+const EN_HARD="rhythm zephyr quartz jigsaw awkward galaxy puzzle oxygen fjord glyphs voyage knight breeze jungle wizard vortex oxygen complex rhythm".split(" ");
+const EN_SENTENCES=["The quick brown fox jumps over the lazy dog.","Practice makes perfect in every skill you learn.","Typing fast is useful but accuracy matters more.","A journey of a thousand miles begins with one step.","Knowledge is power and time is precious.","The early bird catches the worm every morning.","Reading books opens doors to new worlds.","Stay hungry and stay foolish said the speaker.","Music gives a soul to the universe and wings to the mind.","Simplicity is the ultimate sophistication in design.","Actions speak louder than words in daily life.","Where there is a will there is a way forward."];
+const EN_CODE=['const sum = (a, b) => a + b;','for (let i = 0; i < 10; i++) { console.log(i); }','if (score >= 60) { print("pass"); } else { print("fail"); }','const fruits = ["apple", "banana", "mango"];','function greet(name) { return "Hello, " + name; }','let total = prices.reduce((s, p) => s + p, 0);','while (count > 0) { count--; }','const user = { name: "Ann", age: 20 };','import { readFile } from "node:fs";','return items.filter(x => x.active).length;'];
+const ZH_SENTENCES=["今天天氣很好我們一起去公園散步吧","學習程式設計需要耐心和大量的練習","台灣的夜市有許多美味的小吃值得品嚐","每天運動三十分鐘對身體健康很有幫助","讀書的時候要專心不要一直滑手機","這杯珍珠奶茶半糖少冰剛剛好","火車準時抵達車站旅客依序下車","媽媽煮的晚餐總是讓人覺得溫暖","我們約好週末一起去爬山看日出","把目標寫下來更容易一步步達成","雨下得很大記得帶傘和穿雨鞋","謝謝你的幫忙我真的很感激"];
+const ZH_IDIOMS=["一心一意","三心二意","四面八方","五顏六色","七上八下","十全十美","百發百中","千方百計","萬眾一心","畫龍點睛","守株待兔","亡羊補牢","井底之蛙","對牛彈琴","掩耳盜鈴","杯弓蛇影","刻舟求劍","自相矛盾","拔苗助長","狐假虎威","畫蛇添足","一目十行","半途而廢","持之以恆","腳踏實地","溫故知新"];
+const ZH_ARTICLES=["春天的早晨，陽光灑在窗台上，鳥兒在枝頭唱歌，微風帶來淡淡的花香，讓人心情愉快。","學習任何技能都需要時間與耐心，與其追求速成，不如每天進步一點點，累積起來就是很大的改變。","老街的石板路兩旁是紅磚老屋，賣著傳統糕餅與茶，遊客慢慢逛著，彷彿走進了舊時光。","海邊的浪一波波拍打著沙灘，孩子們堆著沙堡，漁船在遠方緩緩移動，天空漸漸染上橘紅色。","圖書館裡很安靜，只有翻書的聲音，每個人都沉浸在自己的世界裡，尋找知識與故事。","夜市的燈火亮起，攤販的吆喝聲此起彼落，烤玉米的香氣飄散在空氣中，人潮絡繹不絕。"];
+const TEXTS={"en-words":EN_WORDS,"en-sentence":EN_SENTENCES,"en-code":EN_CODE,"zh-sentence":ZH_SENTENCES,"zh-idiom":ZH_IDIOMS,"zh-article":ZH_ARTICLES};
+const MODE_LABEL={"en-words":"英文單字","en-sentence":"英文句子","en-code":"英文程式碼","zh-sentence":"中文常用句","zh-idiom":"中文成語","zh-article":"中文文章"};
+function rng(seed){let a=(seed>>>0)||1;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function generateText(mode,difficulty,seed,count){
+ const rand=rng(seed==null?Math.floor(Math.random()*1e9):seed);
+ const pick=arr=>arr[Math.floor(rand()*arr.length)];
+ const target=count||(mode.startsWith("zh")?120:220);
+ let out="";
+ if(mode==="en-words"){const pool=difficulty==="hard"?EN_WORDS.concat(EN_HARD):difficulty==="easy"?EN_WORDS.filter(w=>w.length<=4):EN_WORDS;
+  const words=[];while(words.join(" ").length<target)words.push(pick(pool));out=words.join(" ");}
+ else if(mode==="zh-idiom"){const parts=[];while(parts.join("").length<target)parts.push(pick(ZH_IDIOMS));out=parts.join(difficulty==="easy"?"":"");}
+ else{const pool=TEXTS[mode]||EN_SENTENCES;const sep=mode.startsWith("zh")?"":" ";
+  const parts=[];while(parts.join(sep).length<target)parts.push(pick(pool));out=parts.join(sep);}
+ return count?out.slice(0,count):out;}
+function computeStats(target,typed,seconds){
+ let correct=0;const n=Math.min(target.length,typed.length);
+ for(let i=0;i<n;i++)if(typed[i]===target[i])correct++;
+ const errors=typed.length-correct,mins=Math.max(seconds,0.001)/60;
+ return{correct,errors,typed:typed.length,
+  accuracy:typed.length?correct/typed.length*100:100,
+  cpm:correct/mins,wpm:(correct/5)/mins,grossCpm:typed.length/mins};}
+function gradeFor(speed,accuracy,isZh){
+ const t=isZh?[90,70,50,35,20]:[70,55,40,28,18]; /* CPM for zh, WPM for en */
+ const grades=["S","A","B","C","D"];
+ for(let i=0;i<t.length;i++)if(speed>=t[i]&&accuracy>=85)return grades[i];
+ return accuracy<70?"E":"D";}
+function dailyChallenge(dateStr){const d=dateStr||new Date().toISOString().slice(0,10);
+ const modes=Object.keys(TEXTS),seed=hashStr("daily-"+d);
+ const mode=modes[seed%modes.length];
+ return{date:d,mode,label:MODE_LABEL[mode],text:generateText(mode,"normal",seed,mode.startsWith("zh")?80:160)};}
+function aggregateErrors(pairs){const map={};
+ (pairs||[]).forEach(p=>{if(p&&p.map){Object.entries(p.map).forEach(([k,v])=>map[k]=(map[k]||0)+v);return;}
+  const t=p.target||"",y=p.typed||"";
+  for(let i=0;i<Math.min(t.length,y.length);i++)if(y[i]!==t[i])map[t[i]]=(map[t[i]]||0)+1;});
+ return Object.entries(map).map(([char,count])=>({char,count})).sort((a,b)=>b.count-a.count||a.char.localeCompare(b.char));}
+/* ---- state ---- */
+const KEY="typing-arena-v1";let store={history:[],best:{},errorMap:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.history))store=s;}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store));}catch(e){}}
+let target="",typed="",startedAt=null,timer=null,finished=false,composing=false,dailyMode=false;
+function limitVal(){return $("sel-limit").value;}
+function isFixed(){return limitVal().startsWith("fixed");}
+function fixedCount(){return +limitVal().replace("fixed","");}
+function newRound(textOverride){clearInterval(timer);timer=null;startedAt=null;finished=false;typed="";
+ $("input").value="";$("input").disabled=false;$("result").classList.add("hidden");
+ const mode=$("sel-mode").value;
+ target=textOverride||generateText(mode,$("sel-diff").value,null,isFixed()?fixedCount():undefined);
+ renderTarget();updateStats(0);
+ $("s-time").textContent=isFixed()?"0.0s":(+limitVal()).toFixed(1)+"s";
+ $("timerfill").style.width="100%";}
+function renderTarget(){const frag=document.createDocumentFragment();
+ for(let i=0;i<target.length;i++){const s=document.createElement("span");
+  s.textContent=target[i];
+  s.className=i<typed.length?(typed[i]===target[i]?"ok":"bad"):i===typed.length?"cur":"todo";
+  frag.appendChild(s);}
+ const el=$("target");el.innerHTML="";el.appendChild(frag);}
+function elapsed(){return startedAt?(Date.now()-startedAt)/1000:0;}
+function updateStats(sec){const st=computeStats(target,typed,Math.max(sec,0.1));
+ $("s-wpm").textContent=startedAt?Math.round(st.wpm):0;
+ $("s-cpm").textContent=startedAt?Math.round(st.cpm):0;
+ $("s-acc").textContent=st.accuracy.toFixed(1)+"%";
+ $("s-prog").textContent=typed.length+"/"+target.length;return st;}
+function tick(){const sec=elapsed();
+ if(isFixed()){$("s-time").textContent=sec.toFixed(1)+"s";}
+ else{const left=Math.max(0,+limitVal()-sec);
+  $("s-time").textContent=left.toFixed(1)+"s";
+  $("timerfill").style.width=(left/+limitVal()*100)+"%";
+  if(left<=0){finish(+limitVal());return;}}
+ updateStats(sec);}
+function processInput(){if(finished)return;
+ typed=$("input").value.slice(0,target.length);
+ if($("input").value.length>target.length)$("input").value=typed;
+ if(!startedAt&&typed.length>0){startedAt=Date.now();timer=setInterval(tick,100);}
+ renderTarget();updateStats(elapsed());
+ if(typed.length>=target.length&&target.length>0)finish(Math.max(elapsed(),0.1));}
+$("input").addEventListener("compositionstart",()=>{composing=true;
+ $("ime-note").textContent="🈶 輸入法組字中…（選字完成後才計分）";});
+$("input").addEventListener("compositionend",()=>{composing=false;$("ime-note").textContent="";processInput();});
+$("input").addEventListener("input",()=>{if(composing)return;processInput();});
+$("input").addEventListener("paste",e=>e.preventDefault());
+function heatHTML(list){if(!list.length)return"<span>🎉 沒有錯誤！</span>";
+ const max=list[0].count;return list.slice(0,30).map(e=>{
+  const a=0.25+0.75*e.count/max;
+  return `<span style="background:rgba(220,38,38,${a.toFixed(2)})">${e.char===" "?"␣空白":e.char} ×${e.count}</span>`;}).join("");}
+function finish(seconds){if(finished)return;finished=true;clearInterval(timer);
+ $("input").disabled=true;const st=computeStats(target,typed,seconds);
+ const mode=$("sel-mode").value,isZh=mode.startsWith("zh");
+ const grade=gradeFor(isZh?st.cpm:st.wpm,st.accuracy,isZh);
+ $("r-grade").textContent=grade;
+ $("r-stats").innerHTML=[[isZh?"CPM 字/分":"WPM",Math.round(isZh?st.cpm:st.wpm)],
+  ["CPM",Math.round(st.cpm)],["WPM",Math.round(st.wpm)],
+  ["正確率",st.accuracy.toFixed(1)+"%"],["正確字數",st.correct],["錯誤",st.errors]]
+  .map(([k,v])=>`<div class="stat"><span>${k}</span><strong>${v}</strong></div>`).join("");
+ const errs=aggregateErrors([{target,typed}]);
+ $("r-heat").innerHTML=heatHTML(errs);
+ $("result").classList.remove("hidden");
+ if(typed.length>=5){const rec={date:new Date().toISOString().slice(0,10),mode,
+   cpm:Math.round(st.cpm),wpm:Math.round(st.wpm),acc:+st.accuracy.toFixed(1),grade,daily:dailyMode};
+  store.history.push(rec);store.history=store.history.slice(-100);
+  errs.forEach(e=>store.errorMap[e.char]=(store.errorMap[e.char]||0)+e.count);
+  const key=mode,speed=isZh?rec.cpm:rec.wpm;
+  if(!store.best[key]||speed>store.best[key].speed)
+   store.best[key]={speed,cpm:rec.cpm,wpm:rec.wpm,acc:rec.acc,date:rec.date};
+  save();renderHistory();}}
+function renderHistory(){
+ const rows=Object.entries(store.best).map(([m,b])=>
+  `<tr><td>${MODE_LABEL[m]||m}</td><td>CPM ${b.cpm} / WPM ${b.wpm}</td><td>${b.acc}%</td><td>${b.date}</td></tr>`).join("");
+ $("best").innerHTML=rows?`<table><tr><th>模式</th><th>最佳速度</th><th>正確率</th><th>日期</th></tr>${rows}</table>`:"尚無紀錄，打完一局就會出現。";
+ $("all-heat").innerHTML=heatHTML(aggregateErrors([{map:store.errorMap}]));
+ const c=$("chart");let ctx=null;try{ctx=c.getContext&&c.getContext("2d");}catch(e){}
+ if(!ctx)return;const W=860,H=240;ctx.clearRect(0,0,W,H);
+ const data=store.history.slice(-20);
+ ctx.strokeStyle="#4c3a7a";ctx.beginPath();ctx.moveTo(46,14);ctx.lineTo(46,H-34);ctx.lineTo(W-14,H-34);ctx.stroke();
+ ctx.fillStyle="#b7a8d9";ctx.font="14px sans-serif";
+ if(!data.length){ctx.fillText("尚無歷史資料",70,110);return;}
+ const max=Math.max(...data.map(d=>d.cpm),10)*1.15;
+ ctx.strokeStyle="#facc15";ctx.lineWidth=3;ctx.beginPath();
+ data.forEach((d,i)=>{const x=56+i*(W-90)/Math.max(1,data.length-1),y=H-34-d.cpm/max*(H-60);
+  i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+ data.forEach((d,i)=>{const x=56+i*(W-90)/Math.max(1,data.length-1),y=H-34-d.cpm/max*(H-60);
+  ctx.fillStyle="#a78bfa";ctx.beginPath();ctx.arc(x,y,5,0,7);ctx.fill();
+  ctx.fillStyle="#e9e2ff";ctx.fillText(d.cpm,x-10,y-12);});
+ ctx.fillStyle="#b7a8d9";ctx.fillText("最近 "+data.length+" 局 CPM 趨勢",56,26);}
+$("btn-new").addEventListener("click",()=>{dailyMode=false;$("daily-note").textContent="";newRound();$("input").focus();});
+$("btn-again").addEventListener("click",()=>{newRound();$("input").focus();});
+$("btn-daily").addEventListener("click",()=>{const d=dailyChallenge();dailyMode=true;
+ $("sel-mode").value=d.mode;$("daily-note").textContent=`📅 ${d.date} 每日挑戰：${d.label}（${d.text.length} 字）`;
+ newRound(d.text);$("input").focus();});
+["sel-mode","sel-limit","sel-diff"].forEach(id=>$(id).addEventListener("change",()=>{
+ dailyMode=false;$("daily-note").textContent="";newRound();}));
+$("btn-clear").addEventListener("click",()=>{store={history:[],best:{},errorMap:{}};save();renderHistory();});
+newRound();renderHistory();
+window.__app={TEXTS,MODE_LABEL,EN_WORDS,ZH_IDIOMS,generateText,computeStats,gradeFor,
+ dailyChallenge,aggregateErrors,hashStr,getState:()=>({target,typed,finished,composing}),
+ getStore:()=>store,newRound};
+</script></body></html>
